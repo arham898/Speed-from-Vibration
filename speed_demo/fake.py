@@ -33,7 +33,6 @@ def make_vibration(
         wave = height * np.sin(2 * np.pi * frequency * time_seconds)
         vibration = vibration + wave
         multiple = multiple + 1
-    # A fixed seed gives the same noise on every run, so tests are repeatable.
     random_generator = np.random.default_rng(seed)
     noise = random_generator.normal(0.0, noise_height, len(time_seconds))
     return vibration + noise
@@ -56,7 +55,6 @@ def make_encoder_pulses(
     time_seconds = make_time_axis(duration_seconds, samples_per_second)
     turns_so_far = turns_per_second * time_seconds
     pulses_so_far = turns_so_far * pulses_per_turn
-    # The decimal part says how far through the current pulse we are.
     fraction_through_pulse = pulses_so_far % 1.0
     encoder = np.where(fraction_through_pulse < 0.5, high_level, low_level)
     return encoder

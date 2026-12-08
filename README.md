@@ -14,7 +14,7 @@ They are built one at a time, in this order.
 | --- | --- | --- |
 | `fake.py` | done | Make test signals with a known speed |
 | `load.py` | done | Read one recording into vibration and encoder arrays |
-| `truth.py` | planned | Turn encoder pulses into the true speed |
+| `truth.py` | done | Turn encoder pulses into the true speed |
 | `snapshot.py` | planned | Cut a recording into short readings at 25,600 samples a second |
 | `estimate.py` | planned | FFT, then guess the speed (method A: tallest spike; method B: harmonic family sum) plus a confidence figure |
 | `score.py` | planned | Compare guess with truth, make the results table and charts |
@@ -24,6 +24,7 @@ They are built one at a time, in this order.
 - One test rig.
 - One bearing type.
 - The speed changes during each recording.
+- `truth.py` finds encoder pulses using the level halfway between the lowest and highest voltage in the recording. One freak voltage reading would move that level and could hide pulses.
 
 ## Running it
 
