@@ -1,0 +1,18 @@
+# Data files are downloaded, never committed. Only the README is kept.
+data/*
+!data/README.md
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Editor and local tool settings
+.vscode/
+.claude/settings.local.json
+.claude
+CLAUDE.md
+# Local assistant rules, kept on this machine only
+CLAUDE.md
