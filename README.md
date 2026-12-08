@@ -6,14 +6,14 @@ Can you tell how fast a rotating machine is running from its vibration recording
 
 This is a learning project. It uses public lab data from one test rig, and nothing here has been tried on real machines.
 
-## Planned modules
+## Modules
 
-None of these exist yet. They will be built one at a time, in this order.
+They are built one at a time, in this order.
 
-| Module | Status | What it will do |
+| Module | Status | What it does |
 | --- | --- | --- |
-| `fake.py` | planned | Make test signals with a known speed |
-| `load.py` | planned | Read one recording into vibration and encoder arrays |
+| `fake.py` | done | Make test signals with a known speed |
+| `load.py` | done | Read one recording into vibration and encoder arrays |
 | `truth.py` | planned | Turn encoder pulses into the true speed |
 | `snapshot.py` | planned | Cut a recording into short readings at 25,600 samples a second |
 | `estimate.py` | planned | FFT, then guess the speed (method A: tallest spike; method B: harmonic family sum) plus a confidence figure |
