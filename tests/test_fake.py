@@ -50,3 +50,15 @@ def test_encoder_gives_the_right_number_of_pulses():
 def test_encoder_is_only_ever_low_or_high():
     encoder = fake.make_encoder_pulses(10, 1, 10000, pulses_per_turn=8)
     assert set(np.unique(encoder)) == {0.0, 1.0}
+
+
+def test_encoder_can_use_the_real_voltage_levels():
+    """The real encoder is about 0.04 volts when low and 4.2 when high."""
+    encoder = fake.make_encoder_pulses(
+        10, 1, 10000, pulses_per_turn=8, low_level=0.04, high_level=4.2
+    )
+    assert set(np.unique(encoder)) == {0.04, 4.2}
+    halfway = (0.04 + 4.2) / 2
+    is_high = encoder > halfway
+    jumps_from_low_to_high = np.sum(~is_high[:-1] & is_high[1:])
+    assert jumps_from_low_to_high == 79

@@ -44,16 +44,19 @@ def make_encoder_pulses(
     duration_seconds,
     samples_per_second,
     pulses_per_turn=1024,
+    low_level=0.0,
+    high_level=1.0,
 ):
     """Return a fake encoder signal for a shaft at a known speed.
 
-    The signal is a square wave: 1 for the first half of each pulse
-    and 0 for the second half.
+    The signal is a square wave: high_level for the first half of each
+    pulse and low_level for the second half. The real encoder sits near
+    0.04 volts when low and 4.2 volts when high.
     """
     time_seconds = make_time_axis(duration_seconds, samples_per_second)
     turns_so_far = turns_per_second * time_seconds
     pulses_so_far = turns_so_far * pulses_per_turn
     # The decimal part says how far through the current pulse we are.
     fraction_through_pulse = pulses_so_far % 1.0
-    encoder = np.where(fraction_through_pulse < 0.5, 1.0, 0.0)
+    encoder = np.where(fraction_through_pulse < 0.5, high_level, low_level)
     return encoder
