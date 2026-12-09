@@ -17,7 +17,9 @@ They are built one at a time, in this order.
 | `truth.py` | done | Turn encoder pulses into the true speed |
 | `snapshot.py` | done | Cut a recording into short readings at 25,600 samples a second |
 | `estimate.py` | done | FFT, then guess the speed (method A: tallest spike; method B: harmonic family sum) plus a confidence figure |
-| `score.py` | planned | Compare guess with truth, make the results table and charts |
+| `score.py` | done | Mark each guess against the true speed: percent error, kind of miss, confidence groups |
+| `results.py` | done | Tables, choosing files by trial, and the runner. Works from rows `score.py` has marked |
+| `charts.py` | done | The five charts. Works from rows `score.py` has marked |
 
 ## Known limits
 
@@ -35,6 +37,16 @@ uv sync
 uv run ruff check
 uv run pytest
 ```
+
+To score the real recordings (trials 1 and 2 with `tune`, trial 3 with `report`; the snapshot length of 0.5, 1 or 2 seconds is optional):
+
+```
+uv run python -m scripts.run_score tune
+uv run python -m scripts.run_score report 0.5
+uv run python -m scripts.plot_recording tune H-A-1
+```
+
+Tables are saved in `results/` and charts in `figures/`, and both are committed. These three modules are tested on fakes only so far. `uv run python -m scripts.score_fake` draws the same charts from fakes.
 
 The data is not in this repository. See [data/README.md](data/README.md) for where to get it.
 

@@ -1,12 +1,17 @@
-"""Compare guessed speeds with true speeds. The only module that sees both."""
+"""Mark guessed speeds against true speeds. The only module that compares them."""
 
 import numpy as np
+
+from speed_demo import estimate, snapshot, truth
 
 BAND_PERCENTS = (1.0, 2.0, 5.0)
 HIT_BAND_PERCENT = 5.0
 CLOSE_CUTOFF_PERCENT = 10.0
 MULTIPLE_TOLERANCE = 0.05
 NAMED_MULTIPLES = (("third", 1 / 3), ("half", 1 / 2), ("double", 2.0), ("triple", 3.0))
+MISS_LABELS = ("half", "double", "third", "triple", "other")
+
+METHOD_NAMES = ("A tallest spike", "B tie step off", "B tie step on")
 
 
 def get_percent_error(guess, truth):
@@ -83,7 +88,7 @@ def summarise_scores(
     for band_percent in BAND_PERCENTS:
         share = get_share_within(percent_errors, labels, band_percent)
         row[f"within_{band_percent:g}_percent"] = share
-    for label in ("half", "double", "third", "triple", "other"):
+    for label in ("close",) + MISS_LABELS:
         row[label] = int(np.sum(labels == label))
     close_errors = percent_errors[labels == "close"]
     row["average_error_of_close_guesses"] = get_average(np.abs(close_errors))
@@ -103,7 +108,10 @@ def get_hit_rate_by_confidence(confidences, percent_errors, labels, group_count=
     """
     is_scored = labels != "skipped"
     is_hit = np.abs(percent_errors[is_scored]) <= HIT_BAND_PERCENT
-    least_to_most_confident = np.argsort(confidences[is_scored], kind="stable")
+    # Sorting would put a nan confidence last, among the most confident.
+    # No confidence at all belongs with the least confident.
+    sortable = np.where(np.isnan(confidences), -np.inf, confidences)
+    least_to_most_confident = np.argsort(sortable[is_scored], kind="stable")
     groups = np.array_split(is_hit[least_to_most_confident], group_count)
     hit_rates = np.zeros(group_count)
     group_sizes = np.zeros(group_count, dtype=int)
@@ -111,3 +119,87 @@ def get_hit_rate_by_confidence(confidences, percent_errors, labels, group_count=
         group_sizes[number] = len(groups[number])
         hit_rates[number] = 100 * get_average(groups[number])
     return hit_rates, group_sizes
+
+
+def guess_with_method(method_name, one_snapshot, samples_per_second):
+    """Return the guess and confidence from the method with that name."""
+    if method_name == "A tallest spike":
+        return estimate.estimate_speed_tallest_spike(one_snapshot, samples_per_second)
+    use_tie_step = method_name == "B tie step on"
+    return estimate.estimate_speed_harmonic_sum(
+        one_snapshot, samples_per_second, use_tie_step=use_tie_step
+    )
+
+
+def describe_window(
+    encoder, start_seconds, end_seconds, samples_per_second, pulses_per_turn
+):
+    """Return the true speed in one window and how much it changed, as a row.
+
+    The change is the true speed in the second half of the window minus
+    the true speed in the first half, so above zero means speeding up.
+    """
+    middle_seconds = (start_seconds + end_seconds) / 2
+    rate = samples_per_second
+    whole = truth.get_speed_in_window(
+        encoder, start_seconds, end_seconds, rate, pulses_per_turn
+    )
+    first_half = truth.get_speed_in_window(
+        encoder, start_seconds, middle_seconds, rate, pulses_per_turn
+    )
+    second_half = truth.get_speed_in_window(
+        encoder, middle_seconds, end_seconds, rate, pulses_per_turn
+    )
+    return {
+        "start_seconds": float(start_seconds),
+        "true_speed": float(whole),
+        "speed_change_between_halves_hz": float(second_half - first_half),
+    }
+
+
+def score_one_guess(method_name, guess, confidence, true_speed):
+    """Return the method's part of one row: guess, confidence, error, label."""
+    return {
+        "method": method_name,
+        "guess": float(guess),
+        "confidence": float(confidence),
+        "percent_error": float(get_percent_error(guess, true_speed)),
+        "label": classify_guess(guess, true_speed),
+    }
+
+
+def score_recording(
+    vibration, encoder, samples_per_second, snapshot_seconds=1.0, pulses_per_turn=1024
+):
+    """Return the per-snapshot table for one recording, as a list of rows.
+
+    There is one row per snapshot per method, so three rows per snapshot.
+    """
+    snapshots, starts, ends = snapshot.make_snapshots(
+        vibration, samples_per_second, snapshot_seconds
+    )
+    rows = []
+    for number in range(len(snapshots)):
+        window = describe_window(
+            encoder, starts[number], ends[number], samples_per_second, pulses_per_turn
+        )
+        for method_name in METHOD_NAMES:
+            guess, confidence = guess_with_method(
+                method_name, snapshots[number], snapshot.SNAPSHOT_SAMPLES_PER_SECOND
+            )
+            row = {"snapshot_seconds": snapshot_seconds, "snapshot_number": number}
+            row.update(window)
+            row.update(
+                score_one_guess(method_name, guess, confidence, window["true_speed"])
+            )
+            rows.append(row)
+    return rows
+
+
+def get_column(rows, column_name, method_name):
+    """Return one column of the per-snapshot table for one method, as an array."""
+    values = []
+    for row in rows:
+        if row["method"] == method_name:
+            values.append(row[column_name])
+    return np.array(values)
