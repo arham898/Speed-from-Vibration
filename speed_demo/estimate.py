@@ -3,6 +3,7 @@
 import numpy as np
 
 PADDING_FACTOR = 8
+CANDIDATE_STEP = 0.05
 
 
 def apply_window(snapshot):
@@ -42,9 +43,10 @@ def refine_peak(positions, scores, best_index):
     left = scores[best_index - 1]
     middle = scores[best_index]
     right = scores[best_index + 1]
-    bend = left - 2 * middle + right
-    if bend == 0:
+    # Not higher than both neighbours means there is no top to fit.
+    if middle < left or middle < right or left == middle == right:
         return positions[best_index]
+    bend = left - 2 * middle + right
     steps_to_top = 0.5 * (left - right) / bend
     step_size = positions[1] - positions[0]
     return positions[best_index] + steps_to_top * step_size
@@ -81,4 +83,70 @@ def estimate_speed_tallest_spike(
     best_index = np.argmax(candidate_heights)
     speed = refine_peak(candidate_speeds, candidate_heights, best_index)
     confidence = get_confidence(candidate_heights)
+    return speed, confidence
+
+
+def get_harmonic_sums(frequencies, heights, candidate_speeds, harmonic_count):
+    """Return one score per candidate speed: the heights at 1x, 2x, 3x, ... added up.
+
+    A candidate falls between two spectrum dots most of the time, so each
+    height is read off the straight line joining the dots either side.
+    """
+    sums = np.zeros(len(candidate_speeds))
+    for multiple in range(1, harmonic_count + 1):
+        heights_at_multiple = np.interp(
+            multiple * candidate_speeds, frequencies, heights
+        )
+        sums = sums + heights_at_multiple
+    return sums
+
+
+def move_to_faster_tie(candidate_speeds, sums, best_index, tie_threshold):
+    """Return the position of a candidate 2 or 3 times faster if it nearly ties.
+
+    A candidate at half or a third of the true speed still reads the true
+    1x spike, as its own 2x or 3x. With only a 1x wave all three score the
+    same, so a near tie is settled in favour of the fastest.
+    """
+    chosen_index = best_index
+    for multiple in (2, 3):
+        faster_speed = multiple * candidate_speeds[best_index]
+        # The slow candidate is only known to one step, so its multiple is
+        # only known to that many steps. Take the best scorer that close.
+        is_close = np.abs(candidate_speeds - faster_speed) <= multiple * CANDIDATE_STEP
+        if not np.any(is_close):
+            continue
+        faster_index = np.argmax(np.where(is_close, sums, 0))
+        if sums[faster_index] >= tie_threshold * sums[best_index]:
+            chosen_index = faster_index
+    return chosen_index
+
+
+def estimate_speed_harmonic_sum(
+    snapshot,
+    samples_per_second,
+    lowest_speed=5.0,
+    highest_speed=40.0,
+    harmonic_count=3,
+    use_tie_step=False,
+    tie_threshold=0.9,
+):
+    """Return a guess of the speed, in turns per second, and a confidence.
+
+    Method B: every candidate speed is scored by adding the heights at
+    1x, 2x, 3x, ... that speed, and the guess is the best scorer. With
+    use_tie_step on, a near tie with a faster candidate goes to the faster.
+    """
+    frequencies, heights = get_spectrum(snapshot, samples_per_second)
+    # Half a step past the end, so that highest_speed itself is included.
+    stop = highest_speed + CANDIDATE_STEP / 2
+    candidate_speeds = np.arange(lowest_speed, stop, CANDIDATE_STEP)
+    sums = get_harmonic_sums(frequencies, heights, candidate_speeds, harmonic_count)
+    best_index = np.argmax(sums)
+    if use_tie_step:
+        best_index = move_to_faster_tie(
+            candidate_speeds, sums, best_index, tie_threshold
+        )
+    speed = refine_peak(candidate_speeds, sums, best_index)
+    confidence = get_confidence(sums)
     return speed, confidence
