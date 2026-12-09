@@ -15,7 +15,7 @@ They are built one at a time, in this order.
 | `fake.py` | done | Make test signals with a known speed |
 | `load.py` | done | Read one recording into vibration and encoder arrays |
 | `truth.py` | done | Turn encoder pulses into the true speed |
-| `snapshot.py` | planned | Cut a recording into short readings at 25,600 samples a second |
+| `snapshot.py` | done | Cut a recording into short readings at 25,600 samples a second |
 | `estimate.py` | planned | FFT, then guess the speed (method A: tallest spike; method B: harmonic family sum) plus a confidence figure |
 | `score.py` | planned | Compare guess with truth, make the results table and charts |
 

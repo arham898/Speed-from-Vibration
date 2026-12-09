@@ -27,3 +27,9 @@ Seen in `H-A-1.mat`.
 - A square wave in volts: about 0.04 when low and about 4.2 to 4.4 when high, not 0 and 1.
 - The high level wobbles, and a few samples are caught part-way through a jump.
 - Only about 8 to 14 samples from one rising edge to the next.
+- The speed rises during the recording, from about 15 to about 24 turns per second.
+
+Seen across all 60 files while checking `truth.py`.
+
+- The lowest reading is just below 0 volts and the highest is about 4.4 to 4.5. No freak readings.
+- Between 6 and 20 samples from one rising edge to the next, so no pulses are missed or counted twice.
