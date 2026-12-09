@@ -7,6 +7,7 @@ Huang and Baddour, "Bearing vibration data collected under time-varying rotation
 - 60 recordings, 200 kHz, 10 s each
 - Accelerometer plus 1024-pulse-per-turn encoder
 - Bearing ER16K (outer race 3.57x, inner race 5.43x shaft speed)
+- Speed range: the paper's table gives 9.8 to 29 Hz across the 36 original recordings (healthy, inner race, outer race). The 24 recordings added in version 2 of the dataset (ball and combined faults) are not in that table and are unchecked.
 
 ## Review of the field
 
