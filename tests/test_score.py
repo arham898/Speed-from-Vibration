@@ -243,8 +243,8 @@ def test_end_to_end_fake_at_twenty_turns_per_second():
     vibration = fake.make_vibration(20, 2, 200_000, (1.0, 0.5, 0.25), 0.0)
     encoder = fake.make_encoder_pulses(20, 2, 200_000)
     rows = score.score_recording(vibration, encoder, 200_000)
-    # Two snapshots of one second, three methods each.
-    assert len(rows) == 6
+    # Two snapshots of one second, four methods each.
+    assert len(rows) == 8
     for row in rows:
         assert row["true_speed"] == pytest.approx(20.0, abs=0.01)
         assert row["guess"] == pytest.approx(20.0, abs=0.1)
@@ -259,22 +259,24 @@ def test_end_to_end_fake_at_twenty_turns_per_second():
 
 def test_rows_hold_the_snapshot_number_start_time_and_length():
     rows = score_small_fake(20)
-    assert [row["snapshot_number"] for row in rows] == [0, 0, 0, 1, 1, 1]
-    assert [row["start_seconds"] for row in rows] == [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]
-    assert [row["snapshot_seconds"] for row in rows] == [1.0] * 6
-    assert [row["method"] for row in rows[:3]] == list(score.METHOD_NAMES)
+    assert [row["snapshot_number"] for row in rows] == [0, 0, 0, 0, 1, 1, 1, 1]
+    assert [row["start_seconds"] for row in rows] == [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]
+    assert [row["snapshot_seconds"] for row in rows] == [1.0] * 8
+    assert [row["method"] for row in rows[:4]] == list(score.METHOD_NAMES)
 
 
-def test_table_has_three_rows_that_differ_on_a_fake_with_only_a_1x_wave():
+def test_table_has_four_rows_that_differ_on_a_fake_with_only_a_1x_wave():
     summary_rows = results.summarise_rows(score_small_fake(20, harmonic_heights=(1.0,)))
     assert [summary["method"] for summary in summary_rows] == [
         "A tallest spike",
         "B tie step off",
         "B tie step on",
+        "B with spike checks",
     ]
-    method_a, method_b_off, method_b_on = summary_rows
+    method_a, method_b_off, method_b_on, method_b_checks = summary_rows
     assert method_a["within_1_percent"] == 100.0
     assert method_b_on["within_1_percent"] == 100.0
+    assert method_b_checks["within_1_percent"] == 100.0
     # Without the tie step, method B settles on a slower candidate.
     assert method_b_off["within_1_percent"] == 0.0
     assert method_b_off["half"] + method_b_off["third"] == method_b_off["scored"]
@@ -282,11 +284,12 @@ def test_table_has_three_rows_that_differ_on_a_fake_with_only_a_1x_wave():
 
 def test_tall_2x_wave_is_counted_as_double_for_method_a_only():
     summary_rows = results.summarise_rows(score_small_fake(14, (0.3, 1.0, 0.2)))
-    method_a, method_b_off, method_b_on = summary_rows
+    method_a, method_b_off, method_b_on, method_b_checks = summary_rows
     assert method_a["double"] == 2
     assert method_b_off["double"] == 0
     assert method_b_off["within_1_percent"] == 100.0
     assert method_b_on["within_1_percent"] == 100.0
+    assert method_b_checks["within_1_percent"] == 100.0
 
 
 def test_speed_change_is_second_half_minus_first_half():
@@ -328,7 +331,7 @@ def test_outcome_shares_for_the_ten_guess_example_add_up_to_100():
 
 def test_confidence_rows_show_the_size_of_every_group():
     confidence_rows = results.get_confidence_rows(score_small_fake(20), group_count=2)
-    assert len(confidence_rows) == 6
+    assert len(confidence_rows) == 8
     for row in confidence_rows:
         assert row["snapshots"] == 1
         assert row["percent_within_5"] == 100.0
@@ -430,8 +433,8 @@ def test_tune_run_uses_only_trials_1_and_2(tmp_path):
     rows = results.read_table(tmp_path / "results" / "snapshots_tune_1s.csv")
     assert {row["file"] for row in rows} == {"H-A-1", "H-A-2", "I-A-1", "I-A-2"}
     assert {row["trial"] for row in rows} == {1, 2}
-    # Four files, two snapshots each, three methods.
-    assert len(rows) == 24
+    # Four files, two snapshots each, four methods.
+    assert len(rows) == 32
     for row in rows:
         assert row["true_speed"] == pytest.approx(20.0, abs=0.01)
         assert row["snapshot_seconds"] == 1.0
@@ -464,8 +467,8 @@ def test_run_saves_three_tables_and_four_charts_named_by_purpose_and_length(tmp_
         "outcomes_tune_0.5s.png",
     ]
     rows = results.read_table(tmp_path / "results" / "snapshots_tune_0.5s.csv")
-    # Four files, four half-second snapshots each, three methods.
-    assert len(rows) == 48
+    # Four files, four half-second snapshots each, four methods.
+    assert len(rows) == 64
     assert {row["snapshot_seconds"] for row in rows} == {0.5}
     summary = results.read_table(tmp_path / "results" / "summary_tune_0.5s.csv")
     assert [row["method"] for row in summary] == list(score.METHOD_NAMES)

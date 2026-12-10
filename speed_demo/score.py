@@ -11,7 +11,12 @@ MULTIPLE_TOLERANCE = 0.05
 NAMED_MULTIPLES = (("third", 1 / 3), ("half", 1 / 2), ("double", 2.0), ("triple", 3.0))
 MISS_LABELS = ("half", "double", "third", "triple", "other")
 
-METHOD_NAMES = ("A tallest spike", "B tie step off", "B tie step on")
+METHOD_NAMES = (
+    "A tallest spike",
+    "B tie step off",
+    "B tie step on",
+    "B with spike checks",
+)
 
 
 def get_percent_error(guess, truth):
@@ -125,6 +130,8 @@ def guess_with_method(method_name, one_snapshot, samples_per_second):
     """Return the guess and confidence from the method with that name."""
     if method_name == "A tallest spike":
         return estimate.estimate_speed_tallest_spike(one_snapshot, samples_per_second)
+    if method_name == "B with spike checks":
+        return estimate.estimate_speed_with_checks(one_snapshot, samples_per_second)
     use_tie_step = method_name == "B tie step on"
     return estimate.estimate_speed_harmonic_sum(
         one_snapshot, samples_per_second, use_tie_step=use_tie_step
@@ -173,7 +180,7 @@ def score_recording(
 ):
     """Return the per-snapshot table for one recording, as a list of rows.
 
-    There is one row per snapshot per method, so three rows per snapshot.
+    There is one row per snapshot per method, so four rows per snapshot.
     """
     snapshots, starts, ends = snapshot.make_snapshots(
         vibration, samples_per_second, snapshot_seconds

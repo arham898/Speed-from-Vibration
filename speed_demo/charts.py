@@ -21,8 +21,8 @@ OUTCOME_COLOURS = (
     "#ee7fac",
     "#9c9c9c",
 )
-METHOD_COLOURS = ("#257de0", "#f47230", "#00b894")
-METHOD_MARKERS = ("o", "s", "^")
+METHOD_COLOURS = ("#257de0", "#f47230", "#00b894", "#8e5bd0")
+METHOD_MARKERS = ("o", "s", "^", "D")
 INK = "#191919"
 GRID_COLOUR = "#e7e7e7"
 CHART_LIMIT = 45.0
@@ -54,8 +54,8 @@ def plot_guess_against_truth(rows, title, file_path):
     """Chart 1: every guess against its true speed, one panel per method."""
     # A Figure made this way is only ever saved to a file, never shown in
     # a window, so it also works on a computer with no screen.
-    figure = Figure(figsize=(14, 5), layout="constrained")
-    panels = figure.subplots(1, 3, sharex=True, sharey=True)
+    figure = Figure(figsize=(18, 5), layout="constrained")
+    panels = figure.subplots(1, len(score.METHOD_NAMES), sharex=True, sharey=True)
     for number in range(len(score.METHOD_NAMES)):
         truths = score.get_column(rows, "true_speed", score.METHOD_NAMES[number])
         guesses = score.get_column(rows, "guess", score.METHOD_NAMES[number])
@@ -150,8 +150,8 @@ def name_confidence_groups(group_sizes):
 
 def plot_hit_rate_by_confidence(rows, title, file_path, group_count=4):
     """Chart 3: the share of guesses within 5%, from least to most confident."""
-    figure = Figure(figsize=(14, 4.5), layout="constrained")
-    panels = figure.subplots(1, 3, sharey=True)
+    figure = Figure(figsize=(18, 4.5), layout="constrained")
+    panels = figure.subplots(1, len(score.METHOD_NAMES), sharey=True)
     for number in range(len(score.METHOD_NAMES)):
         hit_rates, group_sizes = score.get_hit_rate_by_confidence(
             score.get_column(rows, "confidence", score.METHOD_NAMES[number]),
@@ -196,8 +196,8 @@ def draw_error_panel(panel, change_sizes, error_sizes, labels):
 
 def plot_error_against_speed_change(rows, title, file_path):
     """Chart 4: does the error grow when the speed changes during a snapshot?"""
-    figure = Figure(figsize=(14, 5), layout="constrained")
-    panels = figure.subplots(1, 3, sharex=True, sharey=True)
+    figure = Figure(figsize=(18, 5), layout="constrained")
+    panels = figure.subplots(1, len(score.METHOD_NAMES), sharex=True, sharey=True)
     for number in range(len(score.METHOD_NAMES)):
         method_name = score.METHOD_NAMES[number]
         changes = score.get_column(rows, "speed_change_between_halves_hz", method_name)
@@ -246,7 +246,7 @@ def plot_speed_over_time(rows, file_name, title, file_path):
         )
     axes.set(xlabel="seconds", ylabel="speed (turns/s)", ylim=(0, 45), title=title)
     axes.set_xlim(left=0)
-    axes.legend(frameon=False, ncols=4, loc="upper center")
+    axes.legend(frameon=False, ncols=5, loc="upper center")
     figure.savefig(file_path, dpi=120)
 
 

@@ -12,7 +12,7 @@ TEXT_COLUMNS = ("file", "method", "label")
 
 
 def summarise_rows(rows):
-    """Return the results table: one summary row for each of the three methods."""
+    """Return the results table: one summary row for each of the four methods."""
     summary_rows = []
     for method_name in score.METHOD_NAMES:
         percent_errors = score.get_column(rows, "percent_error", method_name)

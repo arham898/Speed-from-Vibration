@@ -16,7 +16,7 @@ They are built one at a time, in this order.
 | `load.py` | done | Read one recording into vibration and encoder arrays |
 | `truth.py` | done | Turn encoder pulses into the true speed |
 | `snapshot.py` | done | Cut a recording into short readings at 25,600 samples a second |
-| `estimate.py` | done | FFT, then guess the speed (method A: tallest spike; method B: harmonic family sum) plus a confidence figure |
+| `estimate.py` | done | FFT, then guess the speed (method A: tallest spike; method B: harmonic family sum; B with spike checks) plus a confidence figure |
 | `score.py` | done | Mark each guess against the true speed: percent error, kind of miss, confidence groups |
 | `results.py` | done | Tables, choosing files by trial, and the runner. Works from rows `score.py` has marked |
 | `charts.py` | done | The five charts. Works from rows `score.py` has marked |
