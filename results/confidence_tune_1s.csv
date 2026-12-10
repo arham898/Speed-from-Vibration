@@ -11,3 +11,7 @@ B tie step on,1,100,49.0
 B tie step on,2,100,89.0
 B tie step on,3,100,92.0
 B tie step on,4,100,98.0
+B with spike checks,1,100,87.0
+B with spike checks,2,100,100.0
+B with spike checks,3,100,100.0
+B with spike checks,4,100,100.0
