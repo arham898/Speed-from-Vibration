@@ -62,7 +62,7 @@ To score the real recordings (trials 1 and 2 with `tune`, trial 3 with `report`;
 
 ```
 uv run python -m scripts.run_score tune
-uv run python -m scripts.run_score report 0.5
+uv run python -m scripts.run_score report 1
 uv run python -m scripts.plot_recording tune H-A-1
 ```
 
