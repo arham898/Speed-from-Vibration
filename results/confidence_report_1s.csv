@@ -1,0 +1,17 @@
+method,confidence_group,snapshots,percent_within_5
+A tallest spike,1,50,60.0
+A tallest spike,2,50,80.0
+A tallest spike,3,50,82.0
+A tallest spike,4,50,96.0
+B tie step off,1,50,48.0
+B tie step off,2,50,98.0
+B tie step off,3,50,96.0
+B tie step off,4,50,98.0
+B tie step on,1,50,42.0
+B tie step on,2,50,98.0
+B tie step on,3,50,92.0
+B tie step on,4,50,98.0
+B with spike checks,1,50,94.0
+B with spike checks,2,50,100.0
+B with spike checks,3,50,100.0
+B with spike checks,4,50,100.0

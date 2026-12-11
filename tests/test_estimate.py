@@ -167,6 +167,127 @@ def test_harmonic_sum_confidence_is_higher_for_a_clean_fake():
     assert noisy_confidence < clean_confidence
 
 
+def test_real_spikes_are_five_times_the_typical_height_in_the_range():
+    frequencies = np.array([0.0, 10.0, 20.0, 30.0, 40.0, 50.0])
+    heights = np.array([9.0, 0.1, 0.5, 0.1, 0.4, 9.0])
+    speeds = np.array([10.0, 20.0, 40.0])
+    # The typical height from 10 to 40 is 0.25, so a real spike is 1.25 or
+    # more with a factor of 5, and 0.5 or more with a factor of 2.
+    is_real_spike = estimate.find_real_spikes(frequencies, heights, speeds, 10, 40, 5.0)
+    assert list(is_real_spike) == [False, False, False]
+    is_real_spike = estimate.find_real_spikes(frequencies, heights, speeds, 10, 40, 2.0)
+    assert list(is_real_spike) == [False, True, False]
+
+
+def test_best_real_spike_skips_a_higher_scorer_with_no_spike():
+    sums = np.array([1.0, 3.0, 2.0])
+    is_real_spike = np.array([True, False, True])
+    assert estimate.pick_best_real_spike(sums, is_real_spike) == 2
+    no_spikes = np.array([False, False, False])
+    assert estimate.pick_best_real_spike(sums, no_spikes) == 1
+
+
+def test_half_speed_move_needs_a_real_spike_inside_the_range():
+    candidate_speeds = np.array([10.0, 15.0, 20.0, 25.0, 30.0])
+    spike_at_ten = np.array([True, False, True, False, False])
+    assert estimate.move_to_half_speed(candidate_speeds, spike_at_ten, 2) == 0
+    no_spike_at_ten = np.array([False, False, True, False, False])
+    assert estimate.move_to_half_speed(candidate_speeds, no_spike_at_ten, 2) == 2
+    # Half of 15 is 7.5, which is below the lowest candidate.
+    assert estimate.move_to_half_speed(candidate_speeds, spike_at_ten, 1) == 1
+
+
+def test_checks_ignore_a_tall_stranger_that_plain_b_falls_for():
+    # The true speed is 17. The lone wave at 87 is not a multiple of it,
+    # but it is 3 times 29, so plain B scores 29 highest.
+    shaft = fake.make_vibration(17, 1, SAMPLES_PER_SECOND, (0.6, 0.3, 0.15))
+    stranger = fake.make_vibration(87, 1, SAMPLES_PER_SECOND, (1.6,), 0.0)
+    vibration = shaft + stranger
+    plain, _ = estimate.estimate_speed_harmonic_sum(vibration, SAMPLES_PER_SECOND)
+    checked, _ = estimate.estimate_speed_with_checks(vibration, SAMPLES_PER_SECOND)
+    assert plain == pytest.approx(29, abs=0.1)
+    assert checked == pytest.approx(17, abs=0.1)
+
+
+def test_checks_step_down_from_a_loud_echo_that_plain_b_falls_for():
+    # The true speed is 20, but the waves at 2x and 4x are the loud ones.
+    heights = (0.15, 1.2, 0.1, 0.5)
+    vibration = fake.make_vibration(20, 1, SAMPLES_PER_SECOND, heights)
+    plain, _ = estimate.estimate_speed_harmonic_sum(vibration, SAMPLES_PER_SECOND)
+    checked, _ = estimate.estimate_speed_with_checks(vibration, SAMPLES_PER_SECOND)
+    assert plain == pytest.approx(40, abs=0.1)
+    assert checked == pytest.approx(20, abs=0.1)
+
+
+def test_each_check_can_be_switched_off():
+    shaft = fake.make_vibration(17, 1, SAMPLES_PER_SECOND, (0.6, 0.3, 0.15))
+    stranger = fake.make_vibration(87, 1, SAMPLES_PER_SECOND, (1.6,), 0.0)
+    no_checks, _ = estimate.estimate_speed_with_checks(
+        shaft + stranger,
+        SAMPLES_PER_SECOND,
+        use_spike_check=False,
+        use_half_check=False,
+    )
+    assert no_checks == pytest.approx(29, abs=0.1)
+    echo = fake.make_vibration(20, 1, SAMPLES_PER_SECOND, (0.15, 1.2, 0.1, 0.5))
+    no_half_check, _ = estimate.estimate_speed_with_checks(
+        echo, SAMPLES_PER_SECOND, use_half_check=False
+    )
+    assert no_half_check == pytest.approx(40, abs=0.1)
+
+
+def test_half_check_alone_is_fooled_by_the_foot_of_a_nearby_spike():
+    # Records a known weakness: the true speed here is 17. With the spike
+    # check off the winner is 29, and half of that, 14.5, is close enough
+    # to the tall spike at 17 to stand on its spread-out foot.
+    shaft = fake.make_vibration(17, 1, SAMPLES_PER_SECOND, (0.6, 0.3, 0.15))
+    stranger = fake.make_vibration(87, 1, SAMPLES_PER_SECOND, (1.6,), 0.0)
+    half_check_only, _ = estimate.estimate_speed_with_checks(
+        shaft + stranger, SAMPLES_PER_SECOND, use_spike_check=False
+    )
+    assert half_check_only == pytest.approx(14.5, abs=0.1)
+
+
+def test_checks_give_the_same_answer_as_plain_b_on_a_clean_fake():
+    vibration = fake.make_vibration(20, 1, SAMPLES_PER_SECOND)
+    plain = estimate.estimate_speed_harmonic_sum(vibration, SAMPLES_PER_SECOND)
+    checked = estimate.estimate_speed_with_checks(vibration, SAMPLES_PER_SECOND)
+    assert checked == plain
+    assert checked[0] == pytest.approx(20, abs=0.1)
+
+
+def test_checks_fall_back_to_plain_b_when_nothing_is_a_real_spike():
+    vibration = fake.make_vibration(20, 1, SAMPLES_PER_SECOND)
+    plain = estimate.estimate_speed_harmonic_sum(vibration, SAMPLES_PER_SECOND)
+    # No height is a million times the typical one, so no candidate passes.
+    checked = estimate.estimate_speed_with_checks(
+        vibration, SAMPLES_PER_SECOND, spike_factor=1_000_000
+    )
+    assert checked == plain
+
+
+def test_checks_are_right_with_only_a_1x_wave_and_the_half_check_stays_put():
+    vibration = fake.make_vibration(20, 1, SAMPLES_PER_SECOND, (1.0,))
+    both_checks, _ = estimate.estimate_speed_with_checks(vibration, SAMPLES_PER_SECOND)
+    no_half_check, _ = estimate.estimate_speed_with_checks(
+        vibration, SAMPLES_PER_SECOND, use_half_check=False
+    )
+    assert both_checks == pytest.approx(20, abs=0.1)
+    assert both_checks == no_half_check
+
+
+def test_half_check_moves_to_a_real_spike_at_half_the_shaft_speed():
+    # Records a known weakness of the half check: the true speed here is 20.
+    # Something else in the machine makes a real wave at 10.
+    shaft = fake.make_vibration(20, 1, SAMPLES_PER_SECOND)
+    half_speed_wave = fake.make_vibration(10, 1, SAMPLES_PER_SECOND, (0.3,), 0.0)
+    vibration = shaft + half_speed_wave
+    plain, _ = estimate.estimate_speed_harmonic_sum(vibration, SAMPLES_PER_SECOND)
+    checked, _ = estimate.estimate_speed_with_checks(vibration, SAMPLES_PER_SECOND)
+    assert plain == pytest.approx(20, abs=0.1)
+    assert checked == pytest.approx(10, abs=0.1)
+
+
 def test_estimate_does_not_import_truth():
     source_lines = Path(estimate.__file__).read_text().splitlines()
     import_lines = [line for line in source_lines if "import" in line]

@@ -1,0 +1,4 @@
+method,scored,skipped,within_1_percent,within_2_percent,within_5_percent,close,half,double,third,triple,other,average_error_of_close_guesses,average_signed_error_of_close_guesses,truth_outside_range
+A tallest spike,200,0,67.0,78.0,82.0,164,0,34,0,0,2,0.6207238485739826,0.00013706327598253791,0
+B tie step off,200,0,68.5,80.5,86.5,173,0,15,0,0,12,0.6960261798392479,0.09847292432591098,0
+B tie step on,200,0,68.5,80.0,86.0,172,0,16,0,0,12,0.6934304787004724,0.0924030763527556,0

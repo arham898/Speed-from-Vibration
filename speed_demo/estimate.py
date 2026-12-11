@@ -122,6 +122,22 @@ def move_to_faster_tie(candidate_speeds, sums, best_index, tie_threshold):
     return chosen_index
 
 
+def score_candidates(
+    snapshot, samples_per_second, lowest_speed, highest_speed, harmonic_count
+):
+    """Return the spectrum, the candidate speeds and the score of each candidate.
+
+    The candidates run from lowest_speed to highest_speed in equal steps.
+    Each score is the candidate's harmonic sum.
+    """
+    frequencies, heights = get_spectrum(snapshot, samples_per_second)
+    # Half a step past the end, so that highest_speed itself is included.
+    stop = highest_speed + CANDIDATE_STEP / 2
+    candidate_speeds = np.arange(lowest_speed, stop, CANDIDATE_STEP)
+    sums = get_harmonic_sums(frequencies, heights, candidate_speeds, harmonic_count)
+    return frequencies, heights, candidate_speeds, sums
+
+
 def estimate_speed_harmonic_sum(
     snapshot,
     samples_per_second,
@@ -137,16 +153,89 @@ def estimate_speed_harmonic_sum(
     1x, 2x, 3x, ... that speed, and the guess is the best scorer. With
     use_tie_step on, a near tie with a faster candidate goes to the faster.
     """
-    frequencies, heights = get_spectrum(snapshot, samples_per_second)
-    # Half a step past the end, so that highest_speed itself is included.
-    stop = highest_speed + CANDIDATE_STEP / 2
-    candidate_speeds = np.arange(lowest_speed, stop, CANDIDATE_STEP)
-    sums = get_harmonic_sums(frequencies, heights, candidate_speeds, harmonic_count)
+    _, _, candidate_speeds, sums = score_candidates(
+        snapshot, samples_per_second, lowest_speed, highest_speed, harmonic_count
+    )
     best_index = np.argmax(sums)
     if use_tie_step:
         best_index = move_to_faster_tie(
             candidate_speeds, sums, best_index, tie_threshold
         )
+    speed = refine_peak(candidate_speeds, sums, best_index)
+    confidence = get_confidence(sums)
+    return speed, confidence
+
+
+def find_real_spikes(
+    frequencies, heights, speeds, lowest_speed, highest_speed, spike_factor
+):
+    """Return True for each speed where the spectrum has a real spike.
+
+    A real spike is at least spike_factor times as tall as the typical
+    (median) height between lowest_speed and highest_speed.
+    """
+    is_in_range = (frequencies >= lowest_speed) & (frequencies <= highest_speed)
+    typical_height = np.median(heights[is_in_range])
+    heights_at_speeds = np.interp(speeds, frequencies, heights)
+    return heights_at_speeds >= spike_factor * typical_height
+
+
+def pick_best_real_spike(sums, is_real_spike):
+    """Return the position of the best scorer whose own 1x is a real spike.
+
+    If no candidate has a real spike, the best scorer of all is returned,
+    which is plain method B's answer.
+    """
+    if not np.any(is_real_spike):
+        return np.argmax(sums)
+    # Minus infinity can never be the highest, so those candidates are out.
+    allowed_sums = np.where(is_real_spike, sums, -np.inf)
+    return np.argmax(allowed_sums)
+
+
+def move_to_half_speed(candidate_speeds, is_real_spike, best_index):
+    """Return the position of the candidate at half the winner's speed, if real.
+
+    The move is made only when half the speed is inside the search range
+    and has a real spike. Otherwise the winner's position is returned.
+    """
+    half_speed = candidate_speeds[best_index] / 2
+    # The first candidate is the lowest speed in the search range.
+    if half_speed < candidate_speeds[0]:
+        return best_index
+    half_index = np.argmin(np.abs(candidate_speeds - half_speed))
+    if is_real_spike[half_index]:
+        return half_index
+    return best_index
+
+
+def estimate_speed_with_checks(
+    snapshot,
+    samples_per_second,
+    lowest_speed=5.0,
+    highest_speed=40.0,
+    harmonic_count=3,
+    spike_factor=5.0,
+    use_spike_check=True,
+    use_half_check=True,
+):
+    """Return a guess of the speed, in turns per second, and a confidence.
+
+    Method B with two checks. Spike check: the winner must have a real
+    spike at its own 1x. Half check: if half the winner's speed also has
+    a real spike, the guess moves there, once.
+    """
+    frequencies, heights, candidate_speeds, sums = score_candidates(
+        snapshot, samples_per_second, lowest_speed, highest_speed, harmonic_count
+    )
+    is_real_spike = find_real_spikes(
+        frequencies, heights, candidate_speeds, lowest_speed, highest_speed, spike_factor
+    )
+    best_index = np.argmax(sums)
+    if use_spike_check:
+        best_index = pick_best_real_spike(sums, is_real_spike)
+    if use_half_check:
+        best_index = move_to_half_speed(candidate_speeds, is_real_spike, best_index)
     speed = refine_peak(candidate_speeds, sums, best_index)
     confidence = get_confidence(sums)
     return speed, confidence
